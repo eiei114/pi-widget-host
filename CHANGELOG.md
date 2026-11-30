@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 This project follows semantic versioning.
 
+## [0.3.23] - 2026-11-30
+
+### Changed
+
+- Keep the Pi SDK dev/test pins aligned with the 1.6.0 wave Dependabot PR #99
+produced. The dependency update itself is correct; only the committed
+`docs/verification/pi-sdk-smoke.json` evidence still recorded the previous
+1.5.2 pins, which failed the committed-smoke-report-versus-`package.json`-pins
+case in `npm test`. The evidence is regenerated from an actual offline Pi 1.6.0
+run.
+- Document the 1.6.0 API surface and the 1.6.0 extension-component breaking
+change: `render()` now returns `readonly string[]` and `Container` returns the
+same cached array while its children are unchanged. This package registers no
+custom component, never calls `ctx.ui.custom(...)`, never overrides `render()`,
+and only passes a freshly built `string[]` to `setWidget`, so it is unaffected.
+
 ## [0.3.22] - 2026-11-17
 
 ### Changed
