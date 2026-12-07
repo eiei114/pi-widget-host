@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 
 This project follows semantic versioning.
 
+## [0.3.25] - 2026-12-08
+
+### Changed
+
+- Keep the Pi SDK dev/test pins aligned with the 1.7.0 wave Dependabot PR #102
+  produced. The dependency update itself is correct; only the committed
+  `docs/verification/pi-sdk-smoke.json` evidence still recorded the previous
+  1.6.0 pins, which failed the committed-smoke-report-versus-`package.json`-pins
+  case in `npm test`. The evidence is regenerated from an actual offline Pi
+  1.7.0 run on Windows (so the host-shell PowerShell branch is covered): all
+  five cases (`extension_load`, `happy_path`, `error_path`,
+  `reload_cleanup`, `host_shell`) pass with exit code 0, `unhandled_errors` and
+  `extension_load_errors` are 0, the six `/widget-host:*` commands still
+  register, and the host-shell case observes the pinned CLI reporting `1.7.0`.
+- Document the 1.7.0 API surface and the 1.7.0 breaking change: install
+  telemetry reporting (`/api/report-install`), the `enableInstallTelemetry`
+  setting and `PI_TELEMETRY` are removed. This package touches no
+  `SettingsManager` setting, reads no `PI_TELEMETRY` and reports nothing, so it
+  is unaffected. The 1.6.0 extension-component change (`render()` returns
+  `readonly string[]`) and the 1.6.1 `notices.*` settings change stay evaluated
+  as history: the package registers no custom component and migrates no Pi
+  setting.
+
 ## [0.3.24] - 2026-12-07
 
 ### Changed
