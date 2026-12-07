@@ -1,6 +1,6 @@
 # Pi SDK compatibility
 
-`pi-widget-host` is verified against the frozen Pi SDK 1.6.0 wave. Its optional
+`pi-widget-host` is verified against the frozen Pi SDK 1.7.0 wave. Its optional
 `@earendil-works/pi-coding-agent` peer range remains `*`; exact SDK versions are
 dev/test pins only. The four direct pins and lockfile are checked by the smoke
 harness, which reads the expected version from the `package.json`
@@ -9,44 +9,76 @@ leave it asserting a stale wave.
 
 Verified wave (`devDependencies`, exact pins):
 
-- `@earendil-works/pi-agent-core`: `1.6.0`
-- `@earendil-works/pi-ai`: `1.6.0`
-- `@earendil-works/pi-coding-agent`: `1.6.0`
-- `@earendil-works/pi-tui`: `1.6.0`
+- `@earendil-works/pi-agent-core`: `1.7.0`
+- `@earendil-works/pi-ai`: `1.7.0`
+- `@earendil-works/pi-coding-agent`: `1.7.0`
+- `@earendil-works/pi-tui`: `1.7.0`
 
-The SDK 1.6.0 dev/test packages declare Node.js `>=22.19.0`; CI uses Node.js 24.
+The SDK 1.7.0 dev/test packages declare Node.js `>=22.19.0`; CI uses Node.js 24.
 This does not change the package's Node.js `>=20` runtime requirement because
 the Pi SDK packages are not production dependencies.
 
-## 1.6.0 API surface used by this package
+## 1.7.0 API surface used by this package
 
 The extension uses `ExtensionAPI.on` for `session_start` and `session_shutdown`,
 `registerCommand` for `/widget-host:*`, and `ctx.hasUI`/`ctx.ui`
 (`setWidget`, `setStatus`, `notify`, `select`) for UI actions. All of these
-exist and keep their signatures in 1.6.0; `npm run typecheck` compiles
-`extensions/index.ts` and `lib/*.ts` against the installed 1.6.0 type surface
-with no change.
+exist and keep their signatures in 1.7.0: `select(title, options, opts?)` still
+resolves to `string | undefined` with the dialog-options argument optional,
+`setWidget(key, content, options?)` still has the `string[] | undefined`
+overload next to the component-factory one, `setStatus(key, text | undefined)`
+and `notify(message, "info" | "warning" | "error")` are unchanged. The local
+`HostUiBridge` subset the package binds from `ctx.ui` therefore remains
+assignable from the real `ExtensionUIContext` under `--strict`, which is what
+`npm run typecheck` proves against the installed 1.7.0 types: it compiles
+`extensions/index.ts` and `lib/*.ts` with no change.
 
-### 1.6.0 breaking change: `render()` returns `readonly string[]`
+### 1.7.0 breaking change: install telemetry removed
 
-1.6.0 changes extension components so `render()` returns `readonly string[]`, and
-`Container` hands back the same cached array while its children are unchanged.
-An extension that mutates render output in place — including `super.render()`
-inside a `Container` subclass, or an embedded child component's returned
-lines — must copy it first.
+1.7.0 removes telemetry reporting for new installs and updates
+(`/api/report-install`), the `enableInstallTelemetry` setting
+(`SettingsManager.getEnableInstallTelemetry()` /
+`setEnableInstallTelemetry()`) and the `PI_TELEMETRY` environment variable.
 
-This package is **not** affected. `extensions/index.ts` never registers a
-custom component: `ctx.ui.custom(...)` is never called, no `Component` or
-`Container` subclass is declared, `render()` is never overridden, and no
-`super.render()` result is touched. The only UI calls are `setWidget`,
-`setStatus`, `notify`, and `select`. `setWidget` is called with the host's own
-freshly built `string[]` (`result.activeProvider?.lines`, or `undefined`), which
-is passed to Pi once and never mutated afterwards, so the readonly return type
-never reaches this package's code. `ctx.ui.setWidget` in 1.6.0 still accepts a
-`string[]` (or a component factory) in that position, and the local
-`HostUiBridge` subset the package binds from `ctx.ui` remains assignable from
-the real `ExtensionUIContext` under `--strict`, which is what `npm run
-typecheck` proves against the installed 1.6.0 types.
+This package is **not** affected. It never touches `SettingsManager`, reads or
+writes no Pi setting, never reads `PI_TELEMETRY`, and never calls
+`/api/report-install`. The only file it owns is `pi-widget-host-config.json` in
+the agent directory (`resolveConfigPath()` in `lib/types.ts`, defaulting to
+`~/.pi/agent` and overridable through `PI_WIDGET_HOST_AGENT_DIR`), written by
+`lib/atomic-write.ts`. The 1.7.0 additions are unused for the same reason: the
+new `--agent-dir <dir>` flag is only the command-line form of the
+`PI_CODING_AGENT_DIR` the smoke harness already exports, and OSC 7577 program
+resume, codemode `models.generateImages({ aspectRatio, size })` and GitHub
+Copilot prompt-cache preservation are terminal, codemode and provider concerns
+this package never enters — it opens no overlay, runs no codemode, and calls no
+`models.*` API.
+
+The package is unaffected by the Pi 1.6.0 and 1.6.1 breaking changes:
+
+- 1.6.0 made extension components return `readonly string[]` from `render()`,
+  with `Container` handing back the same cached array while its children are
+  unchanged. `extensions/index.ts` registers no custom component:
+  `ctx.ui.custom(...)` is never called, no `Component` or `Container` subclass
+  is declared, `render()` is never overridden, and no `super.render()` result
+  is touched. `setWidget` is called with the host's own freshly built
+  `string[]` (`result.activeProvider?.lines`, or `undefined`), which is passed
+  to Pi once and never mutated afterwards, so the readonly return type never
+  reaches this package's code.
+- 1.6.1 replaced the `showCacheMissNotices` setting with `notices.cacheMisses`,
+  `notices.cacheWarming`, `notices.compactionCosts` and
+  `notices.reasoningDrops`, removing
+  `SettingsManager.getShowCacheMissNotices()` and `setShowCacheMissNotices()`.
+  There is nothing to migrate here because this package reads and writes no Pi
+  setting.
+- The remaining 1.6.x changes — the GPT-6.2 model roster and defaults, Claude
+  message threads on by default, the `models.classify()` send path, the
+  `pi.exec()` signal exit code, extension overlay cleanup on `/reload`, the RPC
+  `new_session`/`switch_session`/`fork` session-start fixes, the `blockedKind`
+  dialog option, and `after_provider_response` now also firing on HTTP errors
+  and retried attempts — are provider, tool or interactive concerns. This
+  package registers no tools or providers, calls no `models.*` API and no
+  `pi.exec()`, opens no overlay, passes no dialog options, and subscribes only
+  to `session_start` and `session_shutdown`.
 
 The package is unaffected by the Pi 1.5.0, 1.5.1 and 1.5.2 breaking changes:
 
@@ -67,12 +99,6 @@ The package is unaffected by the Pi 1.5.0, 1.5.1 and 1.5.2 breaking changes:
   `responseModel`, `ctx.ui.custom({ blocked })`, `pi.registerMarkdownTransformer()`
   `messageTypes`, and the 1.5.2 session fork-on-missing-directory flow are
   additive or interactive-only. The package calls none of them.
-- The remaining 1.6.0 changes — the GPT-6.2 model roster and defaults, Claude
-  message threads on by default, the new `models.classify()` send path, the
-  `pi.exec()` signal exit code, extension overlay cleanup on `/reload` and the
-  RPC `new_session`/`switch_session`/`fork` session-start fixes — are provider,
-  tool or interactive concerns. This package registers no tools or providers,
-  calls no `models.*` API, no `pi.exec()`, and opens no overlay.
 
 The 1.1.0 through 1.4.0 waves made no breaking change that reached this
 package either: it does not pass the renamed `telemetryContext` provider
@@ -87,7 +113,7 @@ for packages that do use tools or TypeBox.
 ## Runtime verification
 
 Run `npm run smoke:pi` (also included by `npm run ci`) to launch the locally
-installed Pi 1.6.0 CLI in isolated RPC processes. The smoke covers command
+installed Pi 1.7.0 CLI in isolated RPC processes. The smoke covers command
 registration, the enabled demo-provider status response, malformed-config
 recovery, a second real process after shutdown, and the native host shell. The
 host-shell case runs `/bin/sh` on Linux/macOS and PowerShell on Windows, so its
