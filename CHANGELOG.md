@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 This project follows semantic versioning.
 
+## [0.3.24] - 2026-12-07
+
+### Changed
+
+- README `## Development` now describes the gate `npm run ci` actually runs:
+  typecheck, `node:test` cases, `npm pack --dry-run`, and the pinned Pi SDK
+  smoke. `pack:check` and `smoke:pi` are noted as individually runnable, and the
+  Windows-only PowerShell host-shell coverage is referenced via
+  `docs/pi-sdk-compatibility.md` instead of being hidden.
+- README `## Release` now states that merging a version bump tags and publishes
+  nothing, and that the **Auto Release** workflow (`auto-release.yml`) must be
+  run manually on `main`.
+- `docs/pi-sdk-compatibility.md` spells out that the smoke's host-shell case
+  uses `/bin/sh` on Linux/macOS and PowerShell on Windows, so the README link
+  lands on an explicit Windows coverage note.
+
 ## [0.3.23] - 2026-11-30
 
 ### Changed
