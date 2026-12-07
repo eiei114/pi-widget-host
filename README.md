@@ -132,14 +132,13 @@ The built-in demo provider exists to prove the host loop first:
 ```bash
 npm install
 npm run ci
-npm run pack:check
 ```
 
-`npm run ci` runs typecheck, tests, and pack validation. `npm run pack:check` runs `npm pack --dry-run` to confirm the shipped tarball contents.
+`npm run ci` is the full gate: typecheck, the `node:test` cases, `npm pack --dry-run` pack validation, and the pinned Pi SDK smoke. `npm run pack:check` and `npm run smoke:pi` can also be run individually; see [`docs/pi-sdk-compatibility.md`](docs/pi-sdk-compatibility.md) for the smoke coverage, including the Windows-only PowerShell host-shell branch.
 
 ## Release
 
-This package uses npm Trusted Publishing.
+This package uses npm Trusted Publishing. Merging a version bump to `main` does not create a tag or publish anything; the **Auto Release** workflow (`auto-release.yml`) must be run manually on `main` after release approval.
 
 ```bash
 npm version patch

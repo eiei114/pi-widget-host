@@ -89,7 +89,9 @@ for packages that do use tools or TypeBox.
 Run `npm run smoke:pi` (also included by `npm run ci`) to launch the locally
 installed Pi 1.6.0 CLI in isolated RPC processes. The smoke covers command
 registration, the enabled demo-provider status response, malformed-config
-recovery, a second real process after shutdown, and the native host shell. It
+recovery, a second real process after shutdown, and the native host shell. The
+host-shell case runs `/bin/sh` on Linux/macOS and PowerShell on Windows, so its
+PowerShell branch is only covered when `npm run smoke:pi` runs on Windows. It
 does not mock Pi's loader, lifecycle, or package feature paths. Provider/model
 inference is omitted using Pi's offline mode, so no paid inference is requested.
 Captured results are committed in `docs/verification/pi-sdk-smoke.json`
