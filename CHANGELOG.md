@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 This project follows semantic versioning.
 
+## [0.3.26] - 2026-12-08
+
+### Added
+
+- `docs/config.md` gains a "Write contract" subsection documenting what the
+  atomic config write actually guarantees: the module-level `updateQueue`
+  serialization in `updateHostConfig`, the sibling `<config>.{pid}.{uuid}.tmp`
+  temp file written with `flag: "wx"` and renamed over the target, the absence
+  of a cross-process lock, the bounded `EPERM`/`EBUSY` rename retry
+  (10/30/60 ms, three retries) plus the matching temp-file unlink retry,
+  symlink write-through via `resolveConfigWritePath`, and the no-fsync
+  durability gap with a pointer to `pi-weighted-model-router`'s documented
+  fsync rationale. Docs-only; no `lib/` change.
+- `docs/README.md`'s `config.md` purpose line now mentions the write contract.
+
 ## [0.3.25] - 2026-12-08
 
 ### Changed

@@ -38,6 +38,17 @@ Built-in preset ids (from `lib/policy.ts`):
 | `writeHostConfig(config)` | Normalizes the input, writes pretty-printed JSON, returns the normalized value. |
 | `updateHostConfig(mutator)` | Reads current config, applies `mutator`, then writes through `writeHostConfig`. |
 
+## Write contract: concurrency, temp files and Windows retries
+
+`writeHostConfig` and `updateHostConfig` (`lib/config.ts`) persist through `writeFileAtomically` (`lib/atomic-write.ts`). The code guarantees the following — and only the following:
+
+1. **One writer at a time inside a process.** `updateHostConfig` (`lib/config.ts`) chains every call onto the module-level `updateQueue` promise, so concurrent callers run read → mutate → write in call order; nothing is dropped and the last write wins. A failed update does not break the chain for later callers. Direct `writeHostConfig` calls do not join this queue.
+2. **Crash-safe replacement, not durability.** `writeFileAtomically` (`lib/atomic-write.ts`) writes `<config>.{pid}.{uuid}.tmp` — a sibling of the target, not a dotfile — with `flag: "wx"`, so a colliding temp path fails instead of truncating another writer's file, then renames it over the target. An interrupted write leaves the previous config intact; a crashed process can leave the `.tmp` file behind.
+3. **No cross-process lock.** Neither `updateQueue` (`lib/config.ts`) nor `writeFileAtomically` (`lib/atomic-write.ts`) locks the config file. Two Pi processes sharing one agent directory each write their own temp file and rename; the last rename wins.
+4. **Bounded Windows retry.** `renameWithRetry` (`lib/atomic-write.ts`) retries only `EPERM` and `EBUSY` with delays of 10, 30 and 60 ms — three retries, four attempts total — then rethrows. This covers an editor or antivirus briefly holding the file on Windows. After a failed write, the temp file is removed by `unlinkWithRetry` (`lib/atomic-write.ts`), which tolerates `ENOENT` and retries the same two codes with the same delays; `writeFileAtomically` swallows the cleanup's own failure so the original write error surfaces.
+5. **Symlinked paths are written through.** `resolveConfigWritePath` (`lib/config.ts`) resolves the config path with `realpath` (following dangling links via `lstat`/`readlink`) before writing, so a dotfile-style symlink survives and the resolved target is replaced.
+6. **Durability gap: no fsync.** `writeFileAtomically` (`lib/atomic-write.ts`) does not pass `flush: true` and never fsyncs. A machine crash right after the rename can leave an empty config on filesystems that do not order data before rename. See `pi-weighted-model-router`'s [`src/storage.ts`](https://github.com/eiei114/pi-weighted-model-router/blob/main/src/storage.ts) (`writeJsonAtomically`) for the documented fsync rationale. This package documents the gap; closing it is separate work.
+
 ## Non-object and partial payloads
 
 When the parsed JSON root is not a plain object (`null`, array, string, number, boolean), normalization treats the payload as `{}` and produces the full default config shape.
@@ -106,5 +117,6 @@ Normalizes to:
 
 - Type definition: `lib/types.ts` (`HostConfig`)
 - Normalization and persistence: `lib/config.ts`
+- Atomic write mechanics: `lib/atomic-write.ts` (`writeFileAtomically`, `renameWithRetry`, `unlinkWithRetry`)
 - Preset catalog: `lib/policy.ts` (`PRESET_OPTIONS`, `getPreset`, `DEFAULT_PRESET_ID`)
 - Tests: `tests/config.test.ts`
