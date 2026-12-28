@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 
 This project follows semantic versioning.
 
+## [0.3.27] - 2026-12-29
+
+### Changed
+
+- Update the four Pi SDK dev/test pins (`@earendil-works/pi-agent-core`,
+  `@earendil-works/pi-ai`, `@earendil-works/pi-coding-agent`,
+  `@earendil-works/pi-tui`) to exactly `1.10.0` and refresh
+  `package-lock.json`, following Dependabot PR #106. The pins stay exact and
+  the optional `@earendil-works/pi-coding-agent` peer range stays `*`.
+- Regenerate `docs/verification/pi-sdk-smoke.json` from an actual offline Pi
+  1.10.0 run on macOS (`platform: darwin`): all five cases (`extension_load`,
+  `happy_path`, `error_path`, `reload_cleanup`, `host_shell`) pass with exit
+  code 0, `unhandled_errors` and `extension_load_errors` are 0, and the
+  host-shell case observes the pinned CLI reporting `1.10.0`. The previous
+  snapshot recorded the stale 1.7.0 pins and failed the
+  committed-smoke-report-versus-`package.json`-pins case in `npm test`.
+- Document the 1.10.0 API surface and the 1.8.0, 1.9.0, 1.9.1 and 1.10.0
+  breaking changes in `docs/pi-sdk-compatibility.md`: the package uses only
+  `ExtensionAPI.on`, `registerCommand` and `ctx.ui` basics, which keep their
+  signatures, and registers no tools, codemode scripts, shell config, session
+  manager, provider, MCP server or image API, so it needs no code change. The
+  installed 1.10.0 types pass `npm run typecheck` under `--strict`.
+- `docs/README.md` now names the Pi SDK 1.10.0 compatibility notes.
+
 ## [0.3.26] - 2026-12-08
 
 ### Added
