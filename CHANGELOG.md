@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 This project follows semantic versioning.
 
+## [0.3.28] - 2026-12-29
+
+### Changed
+
+- Update `pi-widget-core` from 0.1.12 to 0.1.17 (with `@types/node` 26.6.12 and
+  `tsx` 4.23.16) from Dependabot npm-dependencies PR #108, and raise the
+  declared production floor in `package.json` to `^0.1.17` to match the
+  lockfile resolution the dependency bump produced. The mismatch failed the
+  `production dependency floors match lockfile resolutions` case in `npm test`.
+- Refresh `package-lock.json` so its root dependency range matches
+  `package.json`.
+- `ROADMAP.md` now records the raised `pi-widget-core` runtime dependency floor.
+
 ## [0.3.27] - 2026-12-29
 
 ### Changed
