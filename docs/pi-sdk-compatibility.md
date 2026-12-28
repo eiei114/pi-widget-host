@@ -1,6 +1,6 @@
 # Pi SDK compatibility
 
-`pi-widget-host` is verified against the frozen Pi SDK 1.7.0 wave. Its optional
+`pi-widget-host` is verified against the frozen Pi SDK 1.10.0 wave. Its optional
 `@earendil-works/pi-coding-agent` peer range remains `*`; exact SDK versions are
 dev/test pins only. The four direct pins and lockfile are checked by the smoke
 harness, which reads the expected version from the `package.json`
@@ -9,29 +9,79 @@ leave it asserting a stale wave.
 
 Verified wave (`devDependencies`, exact pins):
 
-- `@earendil-works/pi-agent-core`: `1.7.0`
-- `@earendil-works/pi-ai`: `1.7.0`
-- `@earendil-works/pi-coding-agent`: `1.7.0`
-- `@earendil-works/pi-tui`: `1.7.0`
+- `@earendil-works/pi-agent-core`: `1.10.0`
+- `@earendil-works/pi-ai`: `1.10.0`
+- `@earendil-works/pi-coding-agent`: `1.10.0`
+- `@earendil-works/pi-tui`: `1.10.0`
 
-The SDK 1.7.0 dev/test packages declare Node.js `>=22.19.0`; CI uses Node.js 24.
+The SDK 1.10.0 dev/test packages declare Node.js `>=22.19.0`; CI uses Node.js 24.
 This does not change the package's Node.js `>=20` runtime requirement because
 the Pi SDK packages are not production dependencies.
 
-## 1.7.0 API surface used by this package
+## 1.10.0 API surface used by this package
 
 The extension uses `ExtensionAPI.on` for `session_start` and `session_shutdown`,
 `registerCommand` for `/widget-host:*`, and `ctx.hasUI`/`ctx.ui`
 (`setWidget`, `setStatus`, `notify`, `select`) for UI actions. All of these
-exist and keep their signatures in 1.7.0: `select(title, options, opts?)` still
+exist and keep their signatures in 1.10.0: `select(title, options, opts?)` still
 resolves to `string | undefined` with the dialog-options argument optional,
 `setWidget(key, content, options?)` still has the `string[] | undefined`
 overload next to the component-factory one, `setStatus(key, text | undefined)`
 and `notify(message, "info" | "warning" | "error")` are unchanged. The local
 `HostUiBridge` subset the package binds from `ctx.ui` therefore remains
 assignable from the real `ExtensionUIContext` under `--strict`, which is what
-`npm run typecheck` proves against the installed 1.7.0 types: it compiles
+`npm run typecheck` proves against the installed 1.10.0 types: it compiles
 `extensions/index.ts` and `lib/*.ts` with no change.
+
+### 1.10.0 breaking change: codemode `reachesTools` returns no tools
+
+1.10.0 makes the `codemode` tool's `reachesTools` return no tools: its scripts
+wait for tools that are still coming through pending namespaces, so an
+extension that registers tools late from its `tool_call` handler must declare
+the namespace with `pi.registerPendingNamespace()` instead.
+
+This package is **not** affected. It registers no tools at all and never calls
+`pi.registerTool()`, `pi.registerPendingNamespace()`, a `tool_call` handler or
+any codemode API. The other 1.10.0 changes are unused for the same reason:
+GPT-6.3 Astra, llama.cpp thinking levels and the regular-mode transcript
+rendering speedups are model, interactive and renderer concerns this package
+never enters.
+
+### 1.9.0 and 1.9.1: no breaking changes
+
+Pi 1.9.0 and 1.9.1 list no breaking changes. Their additions and changes —
+Google AI Ultra sign-in, codemode `api()` lookup and a shorter codemode
+description, ranked/labelled model listings in `/model`, Radius memberships,
+the `model` section in the system prompt, and MCP shutdown and rendering fixes
+— are provider, codemode, model and interactive concerns. This package
+declares no provider, runs no codemode or MCP server and registers no model,
+tool or custom UI component; its only subscriptions stay `session_start` and
+`session_shutdown`.
+
+### 1.8.0 breaking changes: shell config, session directory and image API
+
+1.8.0 has three breaking changes, none of which this package touches:
+
+- `getShellConfig()` returns `commandTransport: "env"` for Git Bash and other
+  `bash.exe` on Windows, except WSL launchers, with the command carried in the
+  new `SHELL_COMMAND_ENV_VAR` export instead of appended to `args`. This
+  package never calls `getShellConfig()` and spawns no shell; the smoke
+  harness's host-shell case only launches the Pi CLI directly.
+- `SessionManager.open(path)` without `sessionDir` now creates new sessions in
+  the default directory of the session's cwd, and `usesDefaultSessionDir()`
+  changed meaning. This package never uses `SessionManager`.
+- OpenRouter's chat-completions image API was renamed from
+  `openrouter-images` to `openrouter-chat-images` (with `openrouter-images` now
+  meaning `POST /images`), and pi 1.7.0 image models in the model store are
+  migrated on load. This package has no `models.json` entries and calls no
+  image or classifier API.
+
+The 1.8.0 additions — MCP `2026-07-28`, the `mcp.json` schema, unloaded
+llama.cpp models in `/model`, OpenRouter `/images` image generation and
+`pi.appendUsage()` — are likewise unused: the package opens no MCP server,
+registers no provider or tool and never calls `pi.appendUsage()`.
+
+## 1.7.0 API surface and breaking change (history)
 
 ### 1.7.0 breaking change: install telemetry removed
 
@@ -113,7 +163,7 @@ for packages that do use tools or TypeBox.
 ## Runtime verification
 
 Run `npm run smoke:pi` (also included by `npm run ci`) to launch the locally
-installed Pi 1.7.0 CLI in isolated RPC processes. The smoke covers command
+installed Pi 1.10.0 CLI in isolated RPC processes. The smoke covers command
 registration, the enabled demo-provider status response, malformed-config
 recovery, a second real process after shutdown, and the native host shell. The
 host-shell case runs `/bin/sh` on Linux/macOS and PowerShell on Windows, so its
@@ -124,8 +174,9 @@ Captured results are committed in `docs/verification/pi-sdk-smoke.json`
 (`verification_contract=pi-sdk-behavior-v2`). The committed snapshot is
 regenerated from a real run on the platform of record with
 `node scripts/pi-sdk-smoke.mjs --update-curated-report`; the current snapshot
-was captured on Windows (`"platform": "win32"`), so its `host_shell` evidence
-comes from the PowerShell branch. Regenerate it whenever the SDK pins move, or
+was captured on macOS (`"platform": "darwin"`), so its `host_shell` evidence
+comes from the `/bin/sh` branch, while the PowerShell branch is covered when
+the smoke runs on Windows. Regenerate it whenever the SDK pins move, or
 `npm test` fails the committed-report-versus-`package.json`-pins case.
 
 Each snapshot is produced in a temporary agent directory
